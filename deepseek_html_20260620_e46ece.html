@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5">
+  <title>Healthy Work Design · Wellbeing Assessment</title>
+  <!-- Tailwind via CDN + base customizations -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for visualizations -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    body { background: #f6f9fc; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif; }
+    .card-shadow { box-shadow: 0 12px 30px rgba(0, 20, 40, 0.06), 0 4px 10px rgba(0, 0, 0, 0.02); }
+    .likert-radio:checked + label { background-color: #2d6a4f; color: white; border-color: #2d6a4f; }
+    .likert-radio:focus + label { ring: 2px solid #2d6a4f; }
+    .progress-bar-bg { background: #e9edf2; }
+    .progress-fill { background: #2d6a4f; transition: width 0.25s ease; }
+    .btn-primary { background: #1e3a5f; color: white; transition: all 0.15s; }
+    .btn-primary:hover { background: #143049; }
+    .btn-outline { border: 1px solid #1e3a5f; color: #1e3a5f; }
+    .btn-outline:hover { background: #eef3f7; }
+    .card-item { background: white; border-radius: 1.25rem; padding: 1.25rem 1.5rem; border: 1px solid #eef2f6; transition: border 0.1s; }
+    .card-item:hover { border-color: #cbd5e1; }
+    .domain-badge { background: #d9e6f2; color: #1e3a5f; }
+    .report-card { background: white; border-radius: 1.5rem; padding: 1.5rem; border: 1px solid #e4eaef; }
+    .tag-resource { background: #e3f0e8; color: #1f5e3a; }
+    .tag-demand { background: #fce9e6; color: #a13e3a; }
+    .footnote { color: #4b5b6b; font-size: 0.9rem; }
+    .container-narrow { max-width: 820px; margin: 0 auto; }
+    h2 { font-weight: 500; letter-spacing: -0.01em; }
+  </style>
+</head>
+<body class="text-gray-800 antialiased">
+
+<div id="app" class="min-h-screen flex flex-col">
+  <!-- header -->
+  <header class="bg-white border-b border-gray-200/70 py-4 px-4 shadow-sm">
+    <div class="container-narrow flex justify-between items-center">
+      <span class="text-xl font-semibold tracking-tight text-[#1e3a5f]">Wellbeing@Work</span>
+      <span class="text-sm text-gray-500 hidden sm:inline">Healthy Work Design</span>
+    </div>
+  </header>
+
+  <main class="flex-grow px-4 py-6 md:py-10">
+    <div class="container-narrow" id="main-container">
+      <!-- dynamic views rendered here -->
+    </div>
+  </main>
+
+  <footer class="border-t border-gray-200/50 py-4 px-4 text-center text-xs text-gray-400 bg-white/50">
+    <div class="container-narrow">© 2026 · WorkWell · Not a clinical diagnostic tool · Confidential</div>
+  </footer>
+</div>
+
+<script>
+  // ---------- SURVEY ITEMS (full item bank) ----------
+  const ITEMS = [
+    // Stimulating Work
+    { item_id: 'sw1', domain: 'Stimulating Work', construct: 'Cognitive Demands', item_text: 'My work requires a high level of concentration and mental effort.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Demand', source: 'COPSOQ' },
+    { item_id: 'sw2', domain: 'Stimulating Work', construct: 'Attentional Demands', item_text: 'I often have to switch between many different tasks.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Demand', source: 'COPSOQ' },
+    { item_id: 'sw3', domain: 'Stimulating Work', construct: 'Variety', item_text: 'My work involves a variety of different tasks.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    // Resources for Mastery
+    { item_id: 'rm1', domain: 'Resources for Mastery', construct: 'Autonomy', item_text: 'I can decide how to carry out my work tasks.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    { item_id: 'rm2', domain: 'Resources for Mastery', construct: 'Feedback', item_text: 'I receive regular feedback on my work performance.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    { item_id: 'rm3', domain: 'Resources for Mastery', construct: 'Mastery', item_text: 'I have the opportunity to develop my skills and competencies.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    // Agency in Work
+    { item_id: 'aw1', domain: 'Agency in Work', construct: 'Role Clarity', item_text: 'I know exactly what is expected of me in my job.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    { item_id: 'aw2', domain: 'Agency in Work', construct: 'Role Conflict', item_text: 'I often have to do things that I feel are unnecessary or conflicting.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Demand', source: 'COPSOQ' },
+    { item_id: 'aw3', domain: 'Agency in Work', construct: 'Influence', item_text: 'I have influence over decisions that affect my work.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    // Relational Resources
+    { item_id: 'rr1', domain: 'Relational Resources', construct: 'Supervisor Support', item_text: 'My supervisor gives me the support I need.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    { item_id: 'rr2', domain: 'Relational Resources', construct: 'Interpersonal Hostility', item_text: 'There is a hostile or conflictual atmosphere among colleagues.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Risk', source: 'COPSOQ' },
+    { item_id: 'rr3', domain: 'Relational Resources', construct: 'Social Support', item_text: 'I get help and support from my colleagues when needed.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    // Work Demands
+    { item_id: 'wd1', domain: 'Work Demands', construct: 'Workload & Time Pressure', item_text: 'I have enough time to complete my work tasks.', response_scale: '1-5', reverse_scored: true, demand_or_resource: 'Demand', source: 'COPSOQ' },
+    { item_id: 'wd2', domain: 'Work Demands', construct: 'Workload & Time Pressure', item_text: 'My workload is heavy and I often work under time pressure.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Demand', source: 'COPSOQ' },
+    { item_id: 'wd3', domain: 'Work Demands', construct: 'Emotional Demands', item_text: 'My work involves emotionally demanding situations.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Demand', source: 'COPSOQ' },
+    // Organizational Context
+    { item_id: 'oc1', domain: 'Organizational Context', construct: 'Job Security', item_text: 'There have been recent layoffs in my organization.', response_scale: '1-5', reverse_scored: true, demand_or_resource: 'Risk', source: 'COPSOQ' },
+    { item_id: 'oc2', domain: 'Organizational Context', construct: 'Job Security', item_text: 'I am concerned about the possibility of future layoffs in my organization.', response_scale: '1-5', reverse_scored: true, demand_or_resource: 'Risk', source: 'COPSOQ' },
+    { item_id: 'oc3', domain: 'Organizational Context', construct: 'Organizational Politics', item_text: 'Organizational politics and personal favoritism influence decisions.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Risk', source: 'COPSOQ' },
+    // Physical Work Environment
+    { item_id: 'pe1', domain: 'Physical Work Environment', construct: 'Physical Environment', item_text: 'The physical work environment (light, noise, temperature) is comfortable.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    { item_id: 'pe2', domain: 'Physical Work Environment', construct: 'Physical Environment', item_text: 'My workspace is ergonomically designed and safe.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    // Outcome measures (optional but included)
+    { item_id: 'om1', domain: 'Wellbeing', construct: 'Wellbeing', item_text: 'Overall, I feel satisfied with my work life.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    { item_id: 'om2', domain: 'Engagement', construct: 'Engagement', item_text: 'I feel engaged and motivated in my work.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Resource', source: 'COPSOQ' },
+    { item_id: 'om3', domain: 'Exhaustion/Burnout', construct: 'Exhaustion', item_text: 'I feel exhausted at the end of the workday.', response_scale: '1-5', reverse_scored: false, demand_or_resource: 'Risk', source: 'COPSOQ' },
+  ];
+
+  // Domain grouping for pages
+  const DOMAIN_PAGES = [
+    'Stimulating Work',
+    'Resources for Mastery',
+    'Agency in Work',
+    'Relational Resources',
+    'Work Demands',
+    'Organizational Context',
+    'Physical Work Environment',
+    'Wellbeing',     // outcome
+    'Engagement',    // outcome
+    'Exhaustion/Burnout' // outcome
+  ];
+
+  // store responses keyed by item_id
+  let responses = {};
+  let currentPage = 0;
+  let surveyCompleted = false;
+  let reportData = null;
+
+  // ---------- UTILITY ----------
+  function getItemsForDomain(domain) {
+    return ITEMS.filter(item => item.domain === domain);
+  }
+
+  function getReverseScore(itemId, raw) {
+    const item = ITEMS.find(i => i.item_id === itemId);
+    if (item?.reverse_scored) return 6 - raw;
+    return raw;
+  }
+
+  function getDomainItems(domain) { return ITEMS.filter(i => i.domain === domain); }
+
+  // ---------- RENDER ENGINE ----------
+  const container = document.getElementById('main-container');
+
+  function renderView(html) {
+    container.innerHTML = html;
+    // after render, attach events if needed
+  }
+
+  // ---------- LANDING PAGE ----------
+  function renderLanding() {
+    renderView(`
+      <div class="text-center py-6 md:py-10">
+        <div class="bg-white card-shadow rounded-3xl p-6 md:p-10">
+          <h1 class="text-3xl md:text-4xl font-light text-[#1e3a5f] mb-3">Healthy Work Design <br class="sm:hidden"><span class="font-medium">& Wellbeing</span></h1>
+          <p class="text-gray-500 max-w-lg mx-auto text-base">A confidential assessment to understand your work experience across key dimensions of work design, resources, and demands.</p>
+          <div class="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
+            <button onclick="startSurvey()" class="btn-primary px-8 py-3 rounded-full text-lg font-medium shadow-sm hover:shadow transition">Start assessment</button>
+            <button onclick="showAdminExport()" class="btn-outline px-6 py-3 rounded-full text-sm font-medium">Admin / export data</button>
+          </div>
+          <p class="text-xs text-gray-400 mt-6 max-w-sm mx-auto">This is not a clinical diagnostic tool. Results are intended to improve work design and workplace conditions.</p>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-6 text-xs text-gray-400">
+          <span>⏱️ ~8 min</span><span>🔒 Confidential</span><span>📊 Individual report</span><span>🧠 Evidence-informed</span>
+        </div>
+      </div>
+    `);
+  }
+
+  // ---------- CONSENT / INTRO ----------
+  function renderConsent() {
+    renderView(`
+      <div class="bg-white card-shadow rounded-3xl p-6 md:p-8">
+        <h2 class="text-2xl font-light text-[#1e3a5f]">Consent & introduction</h2>
+        <div class="mt-4 text-gray-600 space-y-3 text-sm leading-relaxed">
+          <p>This survey measures work design factors that influence wellbeing. Your responses are confidential and will be used to generate an individual report and aggregated insights.</p>
+          <p><strong>Data use:</strong> Responses are stored locally. No identifiable information is collected unless you choose to provide it. Results are not diagnostic.</p>
+          <p class="bg-gray-50 p-3 rounded-xl border border-gray-100">By continuing, you agree to the use of your responses for the purpose of work design improvement. You may stop at any time.</p>
+        </div>
+        <div class="mt-6 flex justify-end">
+          <button onclick="renderDemographics()" class="btn-primary px-8 py-2.5 rounded-full text-sm">I agree & continue</button>
+        </div>
+      </div>
+    `);
+  }
+
+  // ---------- DEMOGRAPHICS ----------
+  function renderDemographics() {
+    renderView(`
+      <div class="bg-white card-shadow rounded-3xl p-6 md:p-8">
+        <h2 class="text-2xl font-light text-[#1e3a5f]">About you <span class="text-sm font-normal text-gray-400">(optional)</span></h2>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div><label class="block text-sm text-gray-600">Role / Job title</label><input id="demo-role" class="w-full border border-gray-200 rounded-lg p-2.5 text-sm" placeholder="e.g. Product designer"></div>
+          <div><label class="block text-sm text-gray-600">Department / Team</label><input id="demo-dept" class="w-full border border-gray-200 rounded-lg p-2.5 text-sm" placeholder="e.g. Engineering"></div>
+          <div><label class="block text-sm text-gray-600">Tenure (years)</label><input id="demo-tenure" type="number" class="w-full border border-gray-200 rounded-lg p-2.5 text-sm" placeholder="3"></div>
+          <div><label class="block text-sm text-gray-600">Work mode</label><select id="demo-mode" class="w-full border border-gray-200 rounded-lg p-2.5 text-sm"><option>Onsite</option><option>Hybrid</option><option>Remote</option></select></div>
+          <div><label class="block text-sm text-gray-600">Managerial responsibility</label><select id="demo-mgr" class="w-full border border-gray-200 rounded-lg p-2.5 text-sm"><option>No</option><option>Yes</option></select></div>
+          <div><label class="block text-sm text-gray-600">Industry</label><input id="demo-industry" class="w-full border border-gray-200 rounded-lg p-2.5 text-sm" placeholder="e.g. Tech"></div>
+        </div>
+        <div class="mt-6 flex justify-end">
+          <button onclick="startSurveyPages()" class="btn-primary px-8 py-2.5 rounded-full text-sm">Start survey →</button>
+        </div>
+      </div>
+    `);
+  }
+
+  // ---------- SURVEY PAGES ----------
+  let pageDomains = DOMAIN_PAGES;
+
+  function startSurveyPages() {
+    currentPage = 0;
+    responses = {};
+    // load from localStorage if any
+    const saved = localStorage.getItem('hwd_responses');
+    if (saved) { try { responses = JSON.parse(saved); } catch(e) {} }
+    renderPage();
+  }
+
+  function renderPage() {
+    if (currentPage >= pageDomains.length) {
+      submitSurvey();
+      return;
+    }
+    const domain = pageDomains[currentPage];
+    const items = getItemsForDomain(domain);
+    if (!items.length) { currentPage++; renderPage(); return; }
+
+    const totalPages = pageDomains.length;
+    const progress = Math.round(((currentPage+1) / totalPages) * 100);
+
+    let html = `
+      <div class="bg-white card-shadow rounded-3xl p-5 md:p-8">
+        <div class="flex justify-between items-center mb-3">
+          <span class="text-sm font-medium text-[#1e3a5f] bg-[#e9f0f7] px-3 py-1 rounded-full">${domain}</span>
+          <span class="text-sm text-gray-400">${currentPage+1}/${totalPages}</span>
+        </div>
+        <div class="w-full progress-bar-bg h-1.5 rounded-full mb-6"><div class="progress-fill h-1.5 rounded-full" style="width:${progress}%"></div></div>
+        <div class="space-y-4">
+    `;
+
+    items.forEach(item => {
+      const val = responses[item.item_id] || '';
+      const isDemand = item.demand_or_resource === 'Demand' || item.demand_or_resource === 'Risk';
+      const tagColor = isDemand ? 'tag-demand' : 'tag-resource';
+      html += `
+        <div class="card-item">
+          <div class="flex justify-between items-start">
+            <div class="flex-1">
+              <p class="text-sm font-medium text-gray-700">${item.item_text}</p>
+              <span class="inline-block text-[10px] font-medium ${tagColor} px-2 py-0.5 rounded-full mt-1">${item.demand_or_resource}</span>
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1.5 justify-end">
+            ${[1,2,3,4,5].map(num => `
+              <label class="flex items-center gap-1 text-xs cursor-pointer border border-gray-200 rounded-full px-3 py-1.5 transition ${val == num ? 'bg-[#2d6a4f] text-white border-[#2d6a4f]' : 'hover:bg-gray-50'}" style="min-width: 2.2rem; justify-content: center;">
+                <input type="radio" name="item_${item.item_id}" value="${num}" ${val == num ? 'checked' : ''} class="sr-only" onchange="saveResponse('${item.item_id}', ${num})">
+                ${num}
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    });
+
+    html += `
+        </div>
+        <div class="mt-8 flex justify-between items-center">
+          <button onclick="prevPage()" class="btn-outline px-6 py-2 rounded-full text-sm ${currentPage === 0 ? 'opacity-40 pointer-events-none' : ''}">Back</button>
+          <button onclick="nextPage()" class="btn-primary px-8 py-2.5 rounded-full text-sm">${currentPage === totalPages-1 ? 'Submit' : 'Next'}</button>
+        </div>
+      </div>
+    `;
+    renderView(html);
+    // auto-save
+    localStorage.setItem('hwd_responses', JSON.stringify(responses));
+  }
+
+  window.saveResponse = function(itemId, val) {
+    responses[itemId] = val;
+    localStorage.setItem('hwd_responses', JSON.stringify(responses));
+  };
+
+  window.nextPage = function() {
+    const domain = pageDomains[currentPage];
+    const items = getItemsForDomain(domain);
+    for (let item of items) {
+      if (!responses[item.item_id]) {
+        alert('Please answer all items before continuing.');
+        return;
+      }
+    }
+    currentPage++;
+    renderPage();
+  };
+
+  window.prevPage = function() {
+    if (currentPage > 0) { currentPage--; renderPage(); }
+  };
+
+  // ---------- SUBMIT & SCORING ----------
+  function submitSurvey() {
+    // compute scores
+    const scores = computeScores(responses);
+    reportData = scores;
+    surveyCompleted = true;
+    localStorage.removeItem('hwd_responses');
+    renderReport(scores);
+  }
+
+  function computeScores(raw) {
+    // item-level reverse
+    const itemScores = {};
+    ITEMS.forEach(item => {
+      const rawVal = raw[item.item_id];
+      if (rawVal !== undefined) {
+        itemScores[item.item_id] = {
+          raw: rawVal,
+          reversed: item.reverse_scored ? 6 - rawVal : rawVal,
+          reverse_scored: item.reverse_scored
+        };
+      }
+    });
+
+    // construct scores
+    const constructMap = {};
+    ITEMS.forEach(item => {
+      if (!constructMap[item.construct]) constructMap[item.construct] = { sum: 0, count: 0, items: [] };
+      const rev = itemScores[item.item_id]?.reversed;
+      if (rev !== undefined) {
+        constructMap[item.construct].sum += rev;
+        constructMap[item.construct].count += 1;
+        constructMap[item.construct].items.push(item.item_id);
+      }
+    });
+    const constructScores = {};
+    Object.keys(constructMap).forEach(k => {
+      const c = constructMap[k];
+      constructScores[k] = c.count ? parseFloat((c.sum / c.count).toFixed(2)) : null;
+    });
+
+    // domain scores
+    const domainMap = {};
+    ITEMS.forEach(item => {
+      if (!domainMap[item.domain]) domainMap[item.domain] = { sum: 0, count: 0 };
+      const rev = itemScores[item.item_id]?.reversed;
+      if (rev !== undefined) {
+        domainMap[item.domain].sum += rev;
+        domainMap[item.domain].count += 1;
+      }
+    });
+    const domainScores = {};
+    Object.keys(domainMap).forEach(d => {
+      const c = domainMap[d];
+      domainScores[d] = c.count ? parseFloat((c.sum / c.count).toFixed(2)) : null;
+    });
+
+    // overall healthy work design (average of resources minus demands? keep simple: average all)
+    let allVals = Object.values(itemScores).map(v => v.reversed).filter(v => v !== undefined);
+    const overall = allVals.length ? parseFloat((allVals.reduce((a,b)=>a+b,0)/allVals.length).toFixed(2)) : null;
+
+    // risk flags: demands high >3.49
+    const riskFlags = [];
+    Object.keys(constructScores).forEach(k => {
+      const val = constructScores[k];
+      if (val !== null && val > 3.49) {
+        // check if demand/risk
+        const items = ITEMS.filter(i => i.construct === k);
+        if (items.some(i => i.demand_or_resource === 'Demand' || i.demand_or_resource === 'Risk')) {
+          riskFlags.push({ construct: k, score: val });
+        }
+      }
+    });
+
+    return {
+      itemScores,
+      constructScores,
+      domainScores,
+      overall,
+      riskFlags,
+      rawResponses: raw,
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  // ---------- REPORT ----------
+  function renderReport(scores) {
+    const domainLabels = Object.keys(scores.domainScores);
+    const domainValues = domainLabels.map(d => scores.domainScores[d] || 0);
+    const constructLabels = Object.keys(scores.constructScores);
+    const constructValues = constructLabels.map(c => scores.constructScores[c] || 0);
+
+    // strengths: top 3 resources
+    const resourceItems = ITEMS.filter(i => i.demand_or_resource === 'Resource');
+    const resourceScores = resourceItems.map(i => ({ label: i.construct, score: scores.constructScores[i.construct] || 0 }));
+    resourceScores.sort((a,b) => b.score - a.score);
+    const topStrengths = resourceScores.slice(0, 3);
+
+    // risks: demands/risks >3.49
+    const riskItems = ITEMS.filter(i => i.demand_or_resource === 'Demand' || i.demand_or_resource === 'Risk');
+    const riskScores = riskItems.map(i => ({ label: i.construct, score: scores.constructScores[i.construct] || 0 }));
+    riskScores.sort((a,b) => b.score - a.score);
+    const topRisks = riskScores.filter(r => r.score > 3.49).slice(0, 3);
+
+    // generate recommendations
+    const recs = generateRecommendations(scores.constructScores);
+
+    let html = `
+      <div class="space-y-6">
+        <div class="bg-white card-shadow rounded-3xl p-5 md:p-8">
+          <h2 class="text-2xl font-light text-[#1e3a5f]">Your Work Design Profile</h2>
+          <div class="mt-1 text-sm text-gray-500">Individual report · ${new Date().toLocaleDateString()}</div>
+          <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-gray-50 p-3 rounded-xl"><span class="text-xs text-gray-400">Overall</span><div class="text-xl font-medium">${scores.overall ?? '—'}</div></div>
+            <div class="bg-gray-50 p-3 rounded-xl"><span class="text-xs text-gray-400">Resources avg</span><div class="text-xl font-medium">${(resourceScores.reduce((a,b)=>a+b.score,0)/resourceScores.length || 0).toFixed(2)}</div></div>
+            <div class="bg-gray-50 p-3 rounded-xl"><span class="text-xs text-gray-400">Demands avg</span><div class="text-xl font-medium">${(riskScores.reduce((a,b)=>a+b.score,0)/riskScores.length || 0).toFixed(2)}</div></div>
+            <div class="bg-gray-50 p-3 rounded-xl"><span class="text-xs text-gray-400">Risk flags</span><div class="text-xl font-medium">${scores.riskFlags.length}</div></div>
+          </div>
+        </div>
+
+        <!-- charts -->
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="bg-white card-shadow rounded-2xl p-4">
+            <h3 class="text-sm font-medium text-gray-600 mb-2">Domain scores</h3>
+            <canvas id="radarChart" height="180"></canvas>
+          </div>
+          <div class="bg-white card-shadow rounded-2xl p-4">
+            <h3 class="text-sm font-medium text-gray-600 mb-2">Construct scores</h3>
+            <canvas id="barChart" height="180"></canvas>
+          </div>
+        </div>
+
+        <!-- strengths & risks -->
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="bg-white card-shadow rounded-2xl p-5">
+            <h3 class="text-sm font-semibold text-[#1e3a5f]">🌟 Top strengths</h3>
+            ${topStrengths.length ? topStrengths.map(s => `<div class="mt-2 text-sm">${s.label} <span class="float-right font-medium">${s.score}</span></div>`).join('') : '<div class="text-sm text-gray-400">No resource strengths identified</div>'}
+          </div>
+          <div class="bg-white card-shadow rounded-2xl p-5">
+            <h3 class="text-sm font-semibold text-[#a13e3a]">⚠️ Priority risks</h3>
+            ${topRisks.length ? topRisks.map(r => `<div class="mt-2 text-sm">${r.label} <span class="float-right font-medium">${r.score}</span></div>`).join('') : '<div class="text-sm text-gray-400">No high risks detected</div>'}
+          </div>
+        </div>
+
+        <!-- recommendations -->
+        <div class="bg-white card-shadow rounded-2xl p-5">
+          <h3 class="text-sm font-semibold text-[#1e3a5f]">📌 Recommended actions</h3>
+          <ul class="mt-2 text-sm space-y-1.5 list-disc list-inside text-gray-700">
+            ${recs.map(r => `<li>${r}</li>`).join('') || '<li>Continue monitoring work design.</li>'}
+          </ul>
+          <div class="mt-4 text-xs text-gray-400 border-t pt-3">⚠️ This is not a clinical diagnosis. Results should be used to improve work design and workplace conditions.</div>
+        </div>
+
+        <div class="flex flex-wrap gap-3 justify-center">
+          <button onclick="renderLanding()" class="btn-outline px-6 py-2 rounded-full text-sm">Back to start</button>
+          <button onclick="exportCSV()" class="btn-primary px-6 py-2 rounded-full text-sm">Export CSV</button>
+          <button onclick="exportJSON()" class="btn-primary px-6 py-2 rounded-full text-sm">Export JSON</button>
+        </div>
+      </div>
+    `;
+    renderView(html);
+    // render charts
+    setTimeout(() => {
+      renderCharts(domainLabels, domainValues, constructLabels, constructValues);
+    }, 100);
+  }
+
+  function renderCharts(domainLabels, domainValues, constructLabels, constructValues) {
+    const radarCtx = document.getElementById('radarChart');
+    if (radarCtx) {
+      new Chart(radarCtx, {
+        type: 'radar',
+        data: { labels: domainLabels, datasets: [{ label: 'Domain score', data: domainValues, backgroundColor: 'rgba(45,106,79,0.15)', borderColor: '#2d6a4f', pointBackgroundColor: '#2d6a4f' }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 1, max: 5, ticks: { stepSize: 1 } } } }
+      });
+    }
+    const barCtx = document.getElementById('barChart');
+    if (barCtx) {
+      new Chart(barCtx, {
+        type: 'bar',
+        data: { labels: constructLabels, datasets: [{ label: 'Construct score', data: constructValues, backgroundColor: '#2d6a4f' }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 1, max: 5 } } }
+      });
+    }
+  }
+
+  // ---------- RECOMMENDATIONS ENGINE ----------
+  function generateRecommendations(constructScores) {
+    const recs = [];
+    const rules = [
+      { key: 'Workload & Time Pressure', threshold: 3.5, msg: 'Review workload, prioritization, staffing, deadline redesign, task allocation.' },
+      { key: 'Role Conflict', threshold: 3.5, msg: 'Clarify reporting lines, decision rights, role expectations, and cross-functional alignment.' },
+      { key: 'Cognitive Demands', threshold: 3.5, msg: 'Decision support tools, information filtering, documentation, training, and focus time.' },
+      { key: 'Attentional Demands', threshold: 3.5, msg: 'Interruption control, error prevention, recovery breaks, task switching reduction.' },
+      { key: 'Emotional Demands', threshold: 3.5, msg: 'Emotional support, supervision, debriefing, customer interaction protocols, recovery practices.' },
+      { key: 'Autonomy', threshold: 2.5, msg: 'Increase scheduling autonomy, method autonomy, participation in decisions.', low: true },
+      { key: 'Supervisor Support', threshold: 2.5, msg: 'Manager training, supportive leadership, feedback routines, check-ins.', low: true },
+      { key: 'Interpersonal Hostility', threshold: 3.0, msg: '🚨 Serious relational risk: investigate immediately, safe reporting, conflict resolution.' },
+      { key: 'Organizational Politics', threshold: 3.5, msg: 'Transparency, fair decision-making, clear promotion criteria.' },
+      { key: 'Job Security', threshold: 3.5, msg: 'Transparent communication about employment stability and organizational change.' },
+      { key: 'Physical Environment', threshold: 2.5, msg: 'Ergonomic review, noise reduction, air quality/temperature review, workspace improvements.', low: true },
+    ];
+    rules.forEach(rule => {
+      const val = constructScores[rule.key];
+      if (val !== undefined && val !== null) {
+        if ((rule.low && val < rule.threshold) || (!rule.low && val >= rule.threshold)) {
+          recs.push(`${rule.key}: ${rule.msg}`);
+        }
+      }
+    });
+    return recs.slice(0, 6);
+  }
+
+  // ---------- EXPORT ----------
+  function getExportData() {
+    if (!reportData) return null;
+    const d = reportData;
+    const flat = { respondent_id: 'anonymous', timestamp: d.timestamp };
+    // demographics
+    const role = document.getElementById('demo-role')?.value || '';
+    const dept = document.getElementById('demo-dept')?.value || '';
+    flat.role = role; flat.department = dept;
+    // item responses
+    ITEMS.forEach(item => {
+      const raw = d.rawResponses[item.item_id];
+      if (raw !== undefined) {
+        flat[`raw_${item.item_id}`] = raw;
+        flat[`rev_${item.item_id}`] = d.itemScores[item.item_id]?.reversed || raw;
+      }
+    });
+    // construct scores
+    Object.keys(d.constructScores).forEach(k => flat[`construct_${k}`] = d.constructScores[k]);
+    // domain scores
+    Object.keys(d.domainScores).forEach(k => flat[`domain_${k}`] = d.domainScores[k]);
+    flat.overall = d.overall;
+    return flat;
+  }
+
+  window.exportCSV = function() {
+    const data = getExportData();
+    if (!data) return;
+    const keys = Object.keys(data);
+    const csv = keys.join(',') + '\n' + keys.map(k => data[k]).join(',');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hwd_report.csv'; a.click();
+  };
+
+  window.exportJSON = function() {
+    const data = getExportData();
+    if (!data) return;
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hwd_report.json'; a.click();
+  };
+
+  // ---------- ADMIN / EXPORT ----------
+  window.showAdminExport = function() {
+    // simple admin: show export buttons and raw data
+    const raw = localStorage.getItem('hwd_responses');
+    renderView(`
+      <div class="bg-white card-shadow rounded-3xl p-6">
+        <h2 class="text-xl font-light text-[#1e3a5f]">Admin / Data export</h2>
+        <p class="text-sm text-gray-500 mt-1">Raw responses stored locally. Export as CSV or JSON.</p>
+        <div class="flex gap-3 mt-4 flex-wrap">
+          <button onclick="exportCSV()" class="btn-primary px-5 py-2 rounded-full text-sm">Export CSV</button>
+          <button onclick="exportJSON()" class="btn-primary px-5 py-2 rounded-full text-sm">Export JSON</button>
+          <button onclick="renderLanding()" class="btn-outline px-5 py-2 rounded-full text-sm">Back</button>
+        </div>
+        <div class="mt-4 text-xs text-gray-400 bg-gray-50 p-3 rounded-xl overflow-auto max-h-60">${raw || 'No responses stored'}</div>
+      </div>
+    `);
+  };
+
+  // ---------- INIT ----------
+  function startSurvey() {
+    renderConsent();
+  }
+
+  // reset / landing
+  renderLanding();
+
+  // auto-start if survey in progress?
+  window.onload = function() {
+    const saved = localStorage.getItem('hwd_responses');
+    if (saved && Object.keys(JSON.parse(saved)).length) {
+      // optional: resume?
+    }
+  };
+</script>
+</body>
+</html>
